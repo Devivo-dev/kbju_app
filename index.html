@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>КБЖУ · Дневник питания</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#FAFAF7;
+    --paper-dim:#F0EFE9;
+    --ink:#1A1A18;
+    --ink-soft:#5B5A54;
+    --line:#1A1A18;
+    --protein:#C1440E;
+    --fat:#B8860B;
+    --carb:#3F6B4C;
+    --danger:#B23A2E;
+    --radius:2px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    -webkit-font-smoothing:antialiased;
+    padding-bottom:76px;
+    min-height:100vh;
+  }
+  h1,h2,h3{font-family:'Fraunces',serif;margin:0;}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  .app{max-width:520px;margin:0 auto;padding:0 16px;}
+
+  /* ---- Header ---- */
+  .topbar{
+    padding:20px 16px 12px;
+    border-bottom:3px solid var(--line);
+    max-width:520px;margin:0 auto;
+  }
+  .topbar .eyebrow{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+  }
+  .topbar h1{font-size:26px;font-weight:700;margin-top:2px;}
+
+  /* ---- Label component (signature element) ---- */
+  .label-block{
+    border:2.5px solid var(--line);
+    background:var(--paper);
+    margin:16px 0;
+  }
+  .label-block .label-title{
+    display:flex;justify-content:space-between;align-items:baseline;
+    padding:10px 14px 6px;
+    border-bottom:8px solid var(--line);
+  }
+  .label-block .label-title h2{font-size:20px;}
+  .label-block .label-title span{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink-soft);}
+  .label-row{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:9px 14px;
+    border-bottom:1px solid var(--line);
+    font-size:14px;
+  }
+  .label-row:last-child{border-bottom:none;}
+  .label-row.thick{border-bottom-width:5px;padding-bottom:11px;}
+  .label-row .val{font-family:'IBM Plex Mono',monospace;font-weight:600;}
+  .label-row .swatch{
+    display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;
+    vertical-align:middle;
+  }
+  .kcal-hero{
+    display:flex;align-items:baseline;justify-content:space-between;
+    padding:14px 14px 10px;
+  }
+  .kcal-hero .num{font-family:'Fraunces',serif;font-size:44px;font-weight:700;line-height:1;}
+  .kcal-hero .unit{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink-soft);}
+  .bar-track{height:7px;background:var(--paper-dim);margin:0 14px 14px;border:1px solid var(--line);}
+  .bar-fill{height:100%;}
+
+  /* ---- Tabs content ---- */
+  .section{display:none;padding-top:6px;}
+  .section.active{display:block;}
+
+  /* ---- Buttons / inputs ---- */
+  button{font-family:'Inter',sans-serif;cursor:pointer;}
+  .btn{
+    border:2px solid var(--line);
+    background:var(--ink);
+    color:var(--paper);
+    padding:11px 16px;
+    font-weight:600;
+    font-size:14px;
+    width:100%;
+  }
+  .btn:active{transform:translateY(1px);}
+  .btn.ghost{background:var(--paper);color:var(--ink);}
+  .btn.small{width:auto;padding:7px 12px;font-size:13px;}
+  input[type=text],input[type=number],select{
+    width:100%;
+    border:1.5px solid var(--line);
+    background:var(--paper);
+    padding:10px 10px;
+    font-family:'Inter',sans-serif;
+    font-size:14px;
+    color:var(--ink);
+    border-radius:0;
+  }
+  label.field{display:block;margin-bottom:12px;}
+  label.field .fname{
+    display:block;font-family:'IBM Plex Mono',monospace;
+    font-size:11px;text-transform:uppercase;letter-spacing:.08em;
+    color:var(--ink-soft);margin-bottom:5px;
+  }
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .seg{
+    display:flex;border:1.5px solid var(--line);overflow:hidden;
+  }
+  .seg button{
+    flex:1;padding:9px 6px;background:var(--paper);border:none;
+    font-size:13px;color:var(--ink);border-right:1.5px solid var(--line);
+  }
+  .seg button:last-child{border-right:none;}
+  .seg button.on{background:var(--ink);color:var(--paper);}
+
+  /* ---- Diary log list ---- */
+  .log-item{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:10px 0;border-bottom:1px dashed var(--ink-soft);
+    font-size:14px;
+  }
+  .log-item .name{font-weight:500;}
+  .log-item .meta{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink-soft);}
+  .log-item .del{background:none;border:none;color:var(--danger);font-size:16px;padding:2px 6px;}
+  .empty{
+    text-align:center;padding:30px 10px;color:var(--ink-soft);font-size:13px;
+    border:1.5px dashed var(--ink-soft);
+  }
+
+  /* ---- Search / add-food panel ---- */
+  .search-panel{border:2px solid var(--line);margin-top:14px;}
+  .search-panel .sp-head{padding:10px 12px;border-bottom:2px solid var(--line);}
+  .food-result{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:9px 12px;border-bottom:1px solid var(--paper-dim);font-size:13.5px;
+  }
+  .food-result .fmeta{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink-soft);}
+  .food-result button{background:var(--ink);color:var(--paper);border:none;padding:5px 9px;font-size:12px;}
+
+  /* ---- Recipes ---- */
+  .filter-row{display:flex;gap:6px;overflow-x:auto;padding:4px 0 12px;}
+  .filter-chip{
+    white-space:nowrap;border:1.5px solid var(--line);background:var(--paper);
+    padding:6px 11px;font-size:12.5px;font-family:'IBM Plex Mono',monospace;
+  }
+  .filter-chip.on{background:var(--ink);color:var(--paper);}
+  .recipe-card{
+    border:1.5px solid var(--line);margin-bottom:12px;
+  }
+  .recipe-card .rc-head{
+    padding:10px 12px;display:flex;justify-content:space-between;align-items:flex-start;
+    cursor:pointer;
+  }
+  .recipe-card .rc-head h3{font-size:16px;font-weight:600;}
+  .recipe-card .rc-head .cat{
+    font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-soft);
+    text-transform:uppercase;letter-spacing:.06em;
+  }
+  .recipe-card .rc-kbju{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;text-align:right;white-space:nowrap;padding-left:8px;
+  }
+  .recipe-card .rc-body{
+    display:none;padding:0 12px 14px;font-size:13.5px;line-height:1.5;border-top:1px dashed var(--ink-soft);
+  }
+  .recipe-card.open .rc-body{display:block;padding-top:10px;}
+  .recipe-card .ingr{color:var(--ink-soft);margin-bottom:8px;}
+  .recipe-card .add-btn{margin-top:8px;}
+
+  /* ---- Bottom nav ---- */
+  .navbar{
+    position:fixed;bottom:0;left:0;right:0;
+    background:var(--paper);border-top:2.5px solid var(--line);
+    display:flex;z-index:20;
+  }
+  .navbar button{
+    flex:1;background:none;border:none;padding:11px 4px 9px;
+    font-family:'IBM Plex Mono',monospace;font-size:11px;
+    color:var(--ink-soft);text-transform:uppercase;letter-spacing:.05em;
+    border-right:1px solid var(--paper-dim);
+  }
+  .navbar button:last-child{border-right:none;}
+  .navbar button.on{color:var(--ink);font-weight:600;background:var(--paper-dim);}
+
+  .hint{font-size:12px;color:var(--ink-soft);margin:6px 0 14px;line-height:1.5;}
+  .divider-label{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--ink-soft);margin:18px 0 8px;
+    border-bottom:1px solid var(--line);padding-bottom:4px;
+  }
+  .result-hide{display:none;}
+  .toast{
+    position:fixed;bottom:86px;left:50%;transform:translateX(-50%);
+    background:var(--ink);color:var(--paper);padding:9px 16px;font-size:13px;
+    border:1px solid var(--ink);z-index:30;opacity:0;pointer-events:none;
+    transition:opacity .2s;
+  }
+  .toast.show{opacity:1;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="eyebrow">Дневник питания · выпуск 01</div>
+  <h1>КБЖУ</h1>
+</div>
+
+<div class="app">
+
+  <!-- ============ ДНЕВНИК ============ -->
+  <section id="tab-diary" class="section active">
+
+    <div class="label-block" id="todayLabel">
+      <div class="label-title">
+        <h2 id="dateHeading">Сегодня</h2>
+        <span id="targetTag">цель не задана</span>
+      </div>
+      <div class="kcal-hero">
+        <div><span class="num" id="kcalNow">0</span> <span class="unit">/ <span id="kcalGoal">—</span> ккал</span></div>
+      </div>
+      <div class="bar-track"><div class="bar-fill" id="kcalBar" style="width:0%;background:var(--ink);"></div></div>
+
+      <div class="label-row">
+        <span><span class="swatch" style="background:var(--protein)"></span>Белки</span>
+        <span class="val"><span id="pNow">0</span> / <span id="pGoal">—</span> г</span>
+      </div>
+      <div class="label-row">
+        <span><span class="swatch" style="background:var(--fat)"></span>Жиры</span>
+        <span class="val"><span id="fNow">0</span> / <span id="fGoal">—</span> г</span>
+      </div>
+      <div class="label-row thick">
+        <span><span class="swatch" style="background:var(--carb)"></span>Углеводы</span>
+        <span class="val"><span id="cNow">0</span> / <span id="cGoal">—</span> г</span>
+      </div>
+    </div>
+
+    <button class="btn" onclick="toggleSearch()">+ Добавить приём пищи</button>
+
+    <div class="search-panel result-hide" id="searchPanel">
+      <div class="sp-head">
+        <input type="text" id="foodSearch" placeholder="Найти продукт (напр. гречка, творог)…" oninput="renderFoodResults()">
+      </div>
+      <div id="foodResults"></div>
+    </div>
+
+    <div class="divider-label">Записи за день</div>
+    <div id="logList"></div>
+
+  </section>
+
+  <!-- ============ КАЛЬКУЛЯТОР ============ -->
+  <section id="tab-calc" class="section">
+    <p class="hint">Рассчитайте суточную норму калорий и БЖУ для плавного снижения веса. Формула — Миффлина-Сан Жеора, дефицит считается от вашей цели по кг в неделю.</p>
+
+    <label class="field">
+      <span class="fname">Пол</span>
+      <div class="seg" id="sexSeg">
+        <button data-v="male" class="on" onclick="setSeg('sexSeg',this,'male')">Мужской</button>
+        <button data-v="female" onclick="setSeg('sexSeg',this,'female')">Женский</button>
+      </div>
+    </label>
+
+    <div class="row2">
+      <label class="field">
+        <span class="fname">Возраст</span>
+        <input type="number" id="inAge" value="30" min="14" max="90">
+      </label>
+      <label class="field">
+        <span class="fname">Рост, см</span>
+        <input type="number" id="inHeight" value="170" min="120" max="230">
+      </label>
+    </div>
+
+    <label class="field">
+      <span class="fname">Вес, кг</span>
+      <input type="number" id="inWeight" value="75" min="35" max="250" step="0.1">
+    </label>
+
+    <label class="field">
+      <span class="fname">Активность</span>
+      <select id="inActivity">
+        <option value="1.2">Минимальная (сидячая работа)</option>
+        <option value="1.375" selected>Лёгкая (1–3 тренировки/нед.)</option>
+        <option value="1.55">Средняя (3–5 тренировок/нед.)</option>
+        <option value="1.725">Высокая (6–7 тренировок/нед.)</option>
+        <option value="1.9">Очень высокая (физ. труд + спорт)</option>
+      </select>
+    </label>
+
+    <label class="field">
+      <span class="fname">Сколько сбросить за неделю</span>
+      <div class="seg" id="goalSeg">
+        <button data-v="0.25" onclick="setSeg('goalSeg',this,'0.25')">0.25 кг</button>
+        <button data-v="0.5" class="on" onclick="setSeg('goalSeg',this,'0.5')">0.5 кг</button>
+        <button data-v="0.75" onclick="setSeg('goalSeg',this,'0.75')">0.75 кг</button>
+        <button data-v="1" onclick="setSeg('goalSeg',this,'1')">1 кг</button>
+      </div>
+    </label>
+
+    <button class="btn" onclick="calculate()">Рассчитать норму</button>
+
+    <div id="calcResult" class="result-hide">
+      <div class="divider-label">Результат</div>
+      <div class="label-block">
+        <div class="label-title"><h2>Суточная норма</h2><span id="calcMeta"></span></div>
+        <div class="kcal-hero"><div><span class="num" id="calcKcal">0</span> <span class="unit">ккал / день</span></div></div>
+        <div class="label-row"><span><span class="swatch" style="background:var(--protein)"></span>Белки</span><span class="val" id="calcP">0 г</span></div>
+        <div class="label-row"><span><span class="swatch" style="background:var(--fat)"></span>Жиры</span><span class="val" id="calcF">0 г</span></div>
+        <div class="label-row thick"><span><span class="swatch" style="background:var(--carb)"></span>Углеводы</span><span class="val" id="calcC">0 г</span></div>
+      </div>
+      <p class="hint" id="calcWarning"></p>
+      <button class="btn ghost" onclick="applyGoal()">Сделать целью в дневнике →</button>
+    </div>
+  </section>
+
+  <!-- ============ МЕНЮ ============ -->
+  <section id="tab-menu" class="section">
+    <p class="hint">Бюджетные блюда из недорогих круп, овощей и белка. КБЖУ указано на порцию.</p>
+    <div class="filter-row" id="filterRow"></div>
+    <div id="recipeList"></div>
+  </section>
+
+</div>
+
+<div class="navbar">
+  <button class="on" onclick="switchTab('diary',this)">Дневник</button>
+  <button onclick="switchTab('calc',this)">Калькулятор</button>
+  <button onclick="switchTab('menu',this)">Меню</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ========================= Telegram init ========================= */
+let tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+if (tg) { tg.ready(); tg.expand(); }
+
+/* ========================= Storage layer ========================= */
+/* Uses Telegram CloudStorage when running inside Telegram; otherwise
+   keeps everything in memory for the session (no localStorage, so the
+   preview works safely outside Telegram too — real persistence kicks
+   in once this file is hosted and opened through your bot). */
+const STORAGE_KEY = 'kbju_data_v1';
+let memoryFallback = null;
+
+function loadData(cb){
+  const fallback = {
+    profile:null,
+    targets:null,
+    logs:{}
+  };
+  if (tg && tg.CloudStorage){
+    tg.CloudStorage.getItem(STORAGE_KEY, (err, val)=>{
+      if (err || !val){ cb(fallback); return; }
+      try{ cb(JSON.parse(val)); } catch(e){ cb(fallback); }
+    });
+  } else {
+    cb(memoryFallback || fallback);
+  }
+}
+function saveData(data){
+  memoryFallback = data;
+  if (tg && tg.CloudStorage){
+    tg.CloudStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
+}
+
+let DATA = { profile:null, targets:null, logs:{} };
+
+function todayKey(){
+  const d = new Date();
+  return d.toISOString().slice(0,10);
+}
+
+/* ========================= Food database (per 100g) ========================= */
+const FOODS = [
+  {n:'Овсянка (сухая)',k:370,p:13,f:7,c:60},
+  {n:'Гречка (сухая)',k:330,p:12,f:3,c:62},
+  {n:'Рис (сухой)',k:340,p:7,f:1,c:74},
+  {n:'Перловка (сухая)',k:320,p:9,f:1,c:67},
+  {n:'Пшено (сухое)',k:340,p:11,f:3,c:67},
+  {n:'Чечевица (сухая)',k:310,p:24,f:1,c:54},
+  {n:'Куриная грудка',k:165,p:31,f:4,c:0},
+  {n:'Яйцо куриное',k:155,p:13,f:11,c:1},
+  {n:'Творог 5%',k:121,p:17,f:5,c:3},
+  {n:'Молоко 2.5%',k:52,p:3,f:2.5,c:5},
+  {n:'Сметана 15%',k:160,p:3,f:15,c:3},
+  {n:'Печень куриная',k:140,p:20,f:6,c:1},
+  {n:'Хлеб ржаной',k:210,p:6,f:1,c:40},
+  {n:'Хлеб пшеничный',k:265,p:8,f:3,c:49},
+  {n:'Картофель',k:80,p:2,f:0,c:17},
+  {n:'Банан',k:90,p:1,f:0,c:21},
+  {n:'Яблоко',k:47,p:0,f:0,c:11},
+  {n:'Морковь',k:32,p:1,f:0,c:7},
+  {n:'Капуста белокочанная',k:27,p:1,f:0,c:5},
+  {n:'Свекла',k:43,p:1,f:0,c:10},
+  {n:'Лук репчатый',k:40,p:1,f:0,c:9},
+  {n:'Кабачок',k:24,p:1,f:0,c:5},
+  {n:'Баклажан',k:25,p:1,f:0,c:6},
+  {n:'Тыква',k:26,p:1,f:0,c:7},
+  {n:'Огурец',k:15,p:1,f:0,c:3},
+  {n:'Арахисовая паста',k:590,p:25,f:50,c:20},
+];
+
+/* ========================= Recipes ========================= */
+const CATS = ['Все','Каши','Овощи','Белковое','Супы','Перекусы'];
+const RECIPES = [
+  {cat:'Каши', title:'Овсянка на воде с бананом', k:250,p:7,f:4,c:45,
+   ingr:'Овсяные хлопья 50 г, банан 1 шт., щепотка соли.',
+   steps:'Залить хлопья кипятком или сварить 5 мин на слабом огне. Нарезать банан и добавить перед подачей.'},
+  {cat:'Каши', title:'Гречка с луком и морковью', k:220,p:8,f:5,c:38,
+   ingr:'Гречка 60 г, морковь 1 шт., лук 1 шт., масло растительное 1 ч.л.',
+   steps:'Отварить гречку. Обжарить лук и тёртую морковь на минимуме масла, смешать с кашей.'},
+  {cat:'Каши', title:'Рисовая каша с тыквой', k:230,p:5,f:3,c:46,
+   ingr:'Рис 50 г, тыква 100 г, молоко 100 мл, сахар по вкусу.',
+   steps:'Тыкву нарезать кубиками и потушить 5 мин. Добавить рис и молоко, варить на слабом огне 15–20 мин.'},
+  {cat:'Каши', title:'Перловка с грибами', k:210,p:7,f:4,c:37,
+   ingr:'Перловка 55 г, шампиньоны 100 г, лук 1 шт.',
+   steps:'Перловку замочить на ночь, отварить. Обжарить грибы с луком, смешать с кашей.'},
+  {cat:'Каши', title:'Пшённая каша с яблоком', k:240,p:6,f:4,c:46,
+   ingr:'Пшено 55 г, яблоко 1 шт., молоко 100 мл, корица по вкусу.',
+   steps:'Пшено промыть, залить молоком и водой пополам, варить 15 мин. Добавить нарезанное яблоко и корицу.'},
+
+  {cat:'Овощи', title:'Тушёная капуста с морковью', k:120,p:3,f:5,c:15,
+   ingr:'Капуста 250 г, морковь 1 шт., томатная паста 1 ч.л., масло 1 ч.л.',
+   steps:'Капусту нашинковать, потушить с тёртой морковью 15–20 мин, добавить томатную пасту в конце.'},
+  {cat:'Овощи', title:'Свекольный салат с чесноком', k:90,p:2,f:4,c:12,
+   ingr:'Свекла 2 шт. (варёная), чеснок 1 зубчик, сметана 1 ст.л.',
+   steps:'Свеклу отварить, натереть на тёрке, смешать с давленым чесноком и сметаной.'},
+  {cat:'Овощи', title:'Рагу из кабачков и баклажанов', k:130,p:3,f:6,c:15,
+   ingr:'Кабачок 1 шт., баклажан 1 шт., помидор 1 шт., лук 1 шт., масло 1 ч.л.',
+   steps:'Овощи нарезать кубиками, тушить под крышкой 20 мин до мягкости, посолить и поперчить.'},
+  {cat:'Овощи', title:'Морковные котлеты', k:160,p:5,f:6,c:20,
+   ingr:'Морковь 3 шт., яйцо 1 шт., манка 2 ст.л., масло для жарки.',
+   steps:'Морковь отварить и натереть, смешать с яйцом и манкой, сформировать котлеты, обжарить на минимуме масла.'},
+  {cat:'Овощи', title:'Печёный картофель с зеленью', k:180,p:4,f:2,c:38,
+   ingr:'Картофель 2 шт., укроп/петрушка, соль.',
+   steps:'Картофель разрезать пополам, запечь в духовке 25–30 мин при 200°C, посыпать зеленью.'},
+
+  {cat:'Белковое', title:'Куриная грудка отварная со специями', k:165,p:31,f:4,c:0,
+   ingr:'Куриная грудка 150 г, специи, лавровый лист.',
+   steps:'Отварить грудку в подсоленной воде со специями 20 мин, дать остыть в бульоне для сочности.'},
+  {cat:'Белковое', title:'Яичница из 2 яиц с зеленью', k:180,p:13,f:13,c:2,
+   ingr:'Яйца 2 шт., зелень, щепотка соли.',
+   steps:'Разбить яйца на разогретую сковороду, готовить 3–4 мин, посыпать зеленью.'},
+  {cat:'Белковое', title:'Творог с зеленью и чесноком', k:140,p:18,f:5,c:4,
+   ingr:'Творог 5% 150 г, чеснок 1 зубчик, укроп.',
+   steps:'Смешать творог с давленым чесноком и рубленой зеленью, посолить по вкусу.'},
+  {cat:'Белковое', title:'Чечевица тушёная с луком', k:200,p:14,f:3,c:30,
+   ingr:'Чечевица 60 г, лук 1 шт., морковь 1 шт.',
+   steps:'Чечевицу отварить 20 мин. Обжарить лук с морковью, смешать с чечевицей, потушить 5 мин.'},
+  {cat:'Белковое', title:'Печень куриная в сметане', k:210,p:22,f:10,c:6,
+   ingr:'Печень куриная 200 г, лук 1 шт., сметана 2 ст.л.',
+   steps:'Обжарить лук, добавить печень, готовить 7–10 мин, влить сметану и потушить ещё 5 мин.'},
+
+  {cat:'Супы', title:'Суп чечевичный', k:150,p:9,f:3,c:22,
+   ingr:'Чечевица 50 г, морковь 1 шт., лук 1 шт., картофель 1 шт.',
+   steps:'Все овощи и чечевицу сварить вместе 25 мин до готовности, посолить и поперчить.'},
+  {cat:'Супы', title:'Щи из свежей капусты', k:90,p:4,f:3,c:12,
+   ingr:'Капуста 200 г, картофель 1 шт., морковь 1 шт., лук 1 шт.',
+   steps:'Овощи нарезать, варить в подсоленной воде 20–25 мин, в конце добавить лавровый лист.'},
+  {cat:'Супы', title:'Суп-пюре из тыквы', k:110,p:3,f:4,c:16,
+   ingr:'Тыква 300 г, лук 1 шт., сливки/молоко 50 мл.',
+   steps:'Тыкву и лук отварить до мягкости, пробить блендером, влить молоко, довести до кипения.'},
+
+  {cat:'Перекусы', title:'Яблоко с арахисовой пастой', k:130,p:3,f:5,c:20,
+   ingr:'Яблоко 1 шт., арахисовая паста 1 ч.л.',
+   steps:'Яблоко нарезать дольками, подавать с пастой.'},
+  {cat:'Перекусы', title:'Бутерброд с творогом и огурцом', k:150,p:10,f:4,c:18,
+   ingr:'Хлеб 1 кусок, творог 50 г, огурец несколько ломтиков.',
+   steps:'Намазать хлеб творогом, выложить ломтики огурца сверху.'},
+];
+
+/* ========================= Tabs ========================= */
+function switchTab(name, btn){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  document.querySelectorAll('.navbar button').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+}
+
+/* ========================= Diary rendering ========================= */
+function renderDiary(){
+  const key = todayKey();
+  const entries = DATA.logs[key] || [];
+  const totals = entries.reduce((a,e)=>({
+    k:a.k+e.k, p:a.p+e.p, f:a.f+e.f, c:a.c+e.c
+  }), {k:0,p:0,f:0,c:0});
+
+  document.getElementById('kcalNow').textContent = Math.round(totals.k);
+  document.getElementById('pNow').textContent = Math.round(totals.p);
+  document.getElementById('fNow').textContent = Math.round(totals.f);
+  document.getElementById('cNow').textContent = Math.round(totals.c);
+
+  const t = DATA.targets;
+  if (t){
+    document.getElementById('targetTag').textContent = 'цель активна';
+    document.getElementById('kcalGoal').textContent = t.kcal;
+    document.getElementById('pGoal').textContent = t.p;
+    document.getElementById('fGoal').textContent = t.f;
+    document.getElementById('cGoal').textContent = t.c;
+    const pct = Math.min(100, Math.round(100*totals.k/t.kcal));
+    document.getElementById('kcalBar').style.width = pct+'%';
+    document.getElementById('kcalBar').style.background = pct>100 ? 'var(--danger)' : 'var(--ink)';
+  } else {
+    document.getElementById('targetTag').textContent = 'цель не задана';
+    document.getElementById('kcalGoal').textContent = '—';
+    document.getElementById('pGoal').textContent = '—';
+    document.getElementById('fGoal').textContent = '—';
+    document.getElementById('cGoal').textContent = '—';
+    document.getElementById('kcalBar').style.width = '0%';
+  }
+
+  const list = document.getElementById('logList');
+  if (entries.length===0){
+    list.innerHTML = '<div class="empty">Пока пусто. Добавьте первый приём пищи выше.</div>';
+    return;
+  }
+  list.innerHTML = entries.map((e,i)=>`
+    <div class="log-item">
+      <div>
+        <div class="name">${e.name}</div>
+        <div class="meta">${e.grams} г · ${Math.round(e.k)} ккал</div>
+      </div>
+      <button class="del" onclick="deleteEntry(${i})">✕</button>
+    </div>
+  `).join('');
+}
+
+function deleteEntry(i){
+  const key = todayKey();
+  DATA.logs[key].splice(i,1);
+  saveData(DATA);
+  renderDiary();
+}
+
+function toggleSearch(){
+  const panel = document.getElementById('searchPanel');
+  panel.classList.toggle('result-hide');
+  if (!panel.classList.contains('result-hide')){
+    document.getElementById('foodSearch').value='';
+    renderFoodResults();
+    document.getElementById('foodSearch').focus();
+  }
+}
+
+function renderFoodResults(){
+  const q = document.getElementById('foodSearch').value.trim().toLowerCase();
+  const matches = q ? FOODS.filter(f=>f.n.toLowerCase().includes(q)) : FOODS;
+  const box = document.getElementById('foodResults');
+  box.innerHTML = matches.slice(0,8).map(f=>`
+    <div class="food-result">
+      <div>
+        <div>${f.n}</div>
+        <div class="fmeta">на 100г: ${f.k} ккал · Б${f.p} Ж${f.f} У${f.c}</div>
+      </div>
+      <button onclick="promptAdd('${f.n.replace(/'/g,"\\'")}',${f.k},${f.p},${f.f},${f.c})">+</button>
+    </div>
+  `).join('') || '<div class="empty">Ничего не найдено</div>';
+}
+
+function promptAdd(name,k,p,f,c){
+  const grams = parseFloat(prompt(`Сколько граммов «${name}»?`, '100'));
+  if (!grams || grams<=0) return;
+  const ratio = grams/100;
+  const key = todayKey();
+  if (!DATA.logs[key]) DATA.logs[key]=[];
+  DATA.logs[key].push({
+    name, grams,
+    k:k*ratio, p:p*ratio, f:f*ratio, c:c*ratio
+  });
+  saveData(DATA);
+  renderDiary();
+  showToast('Добавлено в дневник');
+  document.getElementById('searchPanel').classList.add('result-hide');
+}
+
+/* ========================= Calculator ========================= */
+let sexVal='male', goalVal='0.5';
+function setSeg(groupId, btn, val){
+  document.querySelectorAll('#'+groupId+' button').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  if (groupId==='sexSeg') sexVal=val; else goalVal=val;
+}
+
+let lastCalc = null;
+function calculate(){
+  const age = parseFloat(document.getElementById('inAge').value);
+  const height = parseFloat(document.getElementById('inHeight').value);
+  const weight = parseFloat(document.getElementById('inWeight').value);
+  const activity = parseFloat(document.getElementById('inActivity').value);
+  const weeklyLoss = parseFloat(goalVal);
+
+  if (!age||!height||!weight){ showToast('Заполните все поля'); return; }
+
+  let bmr = sexVal==='male'
+    ? 10*weight + 6.25*height - 5*age + 5
+    : 10*weight + 6.25*height - 5*age - 161;
+  let tdee = bmr * activity;
+
+  const dailyDeficit = (weeklyLoss*7700)/7;
+  let target = Math.round(tdee - dailyDeficit);
+
+  const floor = sexVal==='male' ? 1500 : 1200;
+  let warning = '';
+  if (target < floor){
+    target = floor;
+    warning = `Расчётная норма ниже безопасного минимума, установлен предел ${floor} ккал/день. Рассмотрите менее агрессивную цель по кг/нед.`;
+  }
+
+  let proteinG = Math.round(weight*2.0);
+  let fatG = Math.round(weight*0.8);
+  let proteinKcal = proteinG*4;
+  let fatKcal = fatG*9;
+  let carbKcal = target - proteinKcal - fatKcal;
+  if (carbKcal < 0){
+    fatG = Math.round(weight*0.6);
+    fatKcal = fatG*9;
+    carbKcal = target - proteinKcal - fatKcal;
+    if (carbKcal < 0){ carbKcal = 0; }
+  }
+  const carbG = Math.round(carbKcal/4);
+
+  lastCalc = {kcal:target, p:proteinG, f:fatG, c:carbG};
+
+  document.getElementById('calcKcal').textContent = target;
+  document.getElementById('calcMeta').textContent = `TDEE ≈ ${Math.round(tdee)}`;
+  document.getElementById('calcP').textContent = proteinG+' г';
+  document.getElementById('calcF').textContent = fatG+' г';
+  document.getElementById('calcC').textContent = carbG+' г';
+  document.getElementById('calcWarning').textContent = warning;
+  document.getElementById('calcResult').classList.remove('result-hide');
+}
+
+function applyGoal(){
+  if (!lastCalc) return;
+  DATA.targets = lastCalc;
+  saveData(DATA);
+  renderDiary();
+  showToast('Цель сохранена в дневнике');
+  document.querySelectorAll('.navbar button')[0].click();
+}
+
+/* ========================= Recipes ========================= */
+let activeCat = 'Все';
+function renderFilters(){
+  document.getElementById('filterRow').innerHTML = CATS.map(c=>`
+    <button class="filter-chip ${c===activeCat?'on':''}" onclick="setCat('${c}')">${c}</button>
+  `).join('');
+}
+function setCat(c){ activeCat=c; renderFilters(); renderRecipes(); }
+
+function renderRecipes(){
+  const list = activeCat==='Все' ? RECIPES : RECIPES.filter(r=>r.cat===activeCat);
+  document.getElementById('recipeList').innerHTML = list.map((r,i)=>`
+    <div class="recipe-card" id="rc-${i}">
+      <div class="rc-head" onclick="toggleCard(${i})">
+        <div>
+          <div class="cat">${r.cat}</div>
+          <h3>${r.title}</h3>
+        </div>
+        <div class="rc-kbju">${r.k} ккал<br>Б${r.p} Ж${r.f} У${r.c}</div>
+      </div>
+      <div class="rc-body">
+        <div class="ingr"><strong>Ингредиенты:</strong> ${r.ingr}</div>
+        <div><strong>Приготовление:</strong> ${r.steps}</div>
+        <button class="btn ghost small add-btn" onclick="event.stopPropagation(); addRecipeToLog('${r.title.replace(/'/g,"\\'")}',${r.k},${r.p},${r.f},${r.c})">Добавить в дневник</button>
+      </div>
+    </div>
+  `).join('');
+}
+function toggleCard(i){
+  document.getElementById('rc-'+i).classList.toggle('open');
+}
+function addRecipeToLog(name,k,p,f,c){
+  const key = todayKey();
+  if (!DATA.logs[key]) DATA.logs[key]=[];
+  DATA.logs[key].push({name, grams:'порция', k,p,f,c});
+  saveData(DATA);
+  showToast('Блюдо добавлено в дневник');
+}
+
+/* ========================= Toast ========================= */
+let toastTimer;
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 1800);
+}
+
+/* ========================= Init ========================= */
+function init(){
+  loadData((data)=>{
+    DATA = data;
+    if (!DATA.logs) DATA.logs = {};
+    const d = new Date();
+    document.getElementById('dateHeading').textContent =
+      d.toLocaleDateString('ru-RU', {day:'numeric', month:'long'});
+    renderDiary();
+  });
+  renderFilters();
+  renderRecipes();
+}
+init();
+</script>
+</body>
+</html>
