@@ -330,9 +330,11 @@
 
   <!-- ============ МЕНЮ ============ -->
   <section id="tab-menu" class="section">
-    <p class="hint">Бюджетные блюда из недорогих круп, овощей и белка. КБЖУ указано на порцию.</p>
+    <p class="hint">Бюджетные блюда из недорогих круп, овощей и белка. КБЖУ считается из таблицы ингредиентов и указано на порцию. Всего рецептов: <span id="recipeCount">0</span>.</p>
+    <input type="text" id="recipeSearch" placeholder="Поиск по названию…" oninput="onRecipeSearch()" style="margin-bottom:10px;">
     <div class="filter-row" id="filterRow"></div>
     <div id="recipeList"></div>
+    <button class="btn ghost" id="loadMoreBtn" onclick="loadMoreRecipes()" style="margin-top:10px;">Показать ещё</button>
   </section>
 
 </div>
@@ -417,74 +419,248 @@ const FOODS = [
   {n:'Арахисовая паста',k:590,p:25,f:50,c:20},
 ];
 
-/* ========================= Recipes ========================= */
-const CATS = ['Все','Каши','Овощи','Белковое','Супы','Перекусы'];
-const RECIPES = [
-  {cat:'Каши', title:'Овсянка на воде с бананом', k:250,p:7,f:4,c:45,
-   ingr:'Овсяные хлопья 50 г, банан 1 шт., щепотка соли.',
-   steps:'Залить хлопья кипятком или сварить 5 мин на слабом огне. Нарезать банан и добавить перед подачей.'},
-  {cat:'Каши', title:'Гречка с луком и морковью', k:220,p:8,f:5,c:38,
-   ingr:'Гречка 60 г, морковь 1 шт., лук 1 шт., масло растительное 1 ч.л.',
-   steps:'Отварить гречку. Обжарить лук и тёртую морковь на минимуме масла, смешать с кашей.'},
-  {cat:'Каши', title:'Рисовая каша с тыквой', k:230,p:5,f:3,c:46,
-   ingr:'Рис 50 г, тыква 100 г, молоко 100 мл, сахар по вкусу.',
-   steps:'Тыкву нарезать кубиками и потушить 5 мин. Добавить рис и молоко, варить на слабом огне 15–20 мин.'},
-  {cat:'Каши', title:'Перловка с грибами', k:210,p:7,f:4,c:37,
-   ingr:'Перловка 55 г, шампиньоны 100 г, лук 1 шт.',
-   steps:'Перловку замочить на ночь, отварить. Обжарить грибы с луком, смешать с кашей.'},
-  {cat:'Каши', title:'Пшённая каша с яблоком', k:240,p:6,f:4,c:46,
-   ingr:'Пшено 55 г, яблоко 1 шт., молоко 100 мл, корица по вкусу.',
-   steps:'Пшено промыть, залить молоком и водой пополам, варить 15 мин. Добавить нарезанное яблоко и корицу.'},
+/* ========================= Recipe generator =========================
+   Вместо ручного набора блюд рецепты собираются из комбинаций реальных
+   бюджетных ингредиентов (крупа/овощ/белок + способ готовки + соус или
+   добавка). КБЖУ каждой карточки — не выдумка, а сумма реального состава
+   по таблице «на 100 г» ниже, поэтому цифры остаются достоверными даже
+   при тысяче вариаций. */
+const CATS = ['Все','Каши','Овощи','Белковое','Супы','Перекусы','Комплексные обеды'];
 
-  {cat:'Овощи', title:'Тушёная капуста с морковью', k:120,p:3,f:5,c:15,
-   ingr:'Капуста 250 г, морковь 1 шт., томатная паста 1 ч.л., масло 1 ч.л.',
-   steps:'Капусту нашинковать, потушить с тёртой морковью 15–20 мин, добавить томатную пасту в конце.'},
-  {cat:'Овощи', title:'Свекольный салат с чесноком', k:90,p:2,f:4,c:12,
-   ingr:'Свекла 2 шт. (варёная), чеснок 1 зубчик, сметана 1 ст.л.',
-   steps:'Свеклу отварить, натереть на тёрке, смешать с давленым чесноком и сметаной.'},
-  {cat:'Овощи', title:'Рагу из кабачков и баклажанов', k:130,p:3,f:6,c:15,
-   ingr:'Кабачок 1 шт., баклажан 1 шт., помидор 1 шт., лук 1 шт., масло 1 ч.л.',
-   steps:'Овощи нарезать кубиками, тушить под крышкой 20 мин до мягкости, посолить и поперчить.'},
-  {cat:'Овощи', title:'Морковные котлеты', k:160,p:5,f:6,c:20,
-   ingr:'Морковь 3 шт., яйцо 1 шт., манка 2 ст.л., масло для жарки.',
-   steps:'Морковь отварить и натереть, смешать с яйцом и манкой, сформировать котлеты, обжарить на минимуме масла.'},
-  {cat:'Овощи', title:'Печёный картофель с зеленью', k:180,p:4,f:2,c:38,
-   ingr:'Картофель 2 шт., укроп/петрушка, соль.',
-   steps:'Картофель разрезать пополам, запечь в духовке 25–30 мин при 200°C, посыпать зеленью.'},
+const NUTR100 = {
+  oats:{k:370,p:13,f:7,c:60}, buckwheat:{k:330,p:12,f:3,c:62}, rice:{k:340,p:7,f:1,c:74},
+  barley:{k:320,p:9,f:1,c:67}, millet:{k:340,p:11,f:3,c:67}, bulgur:{k:342,p:12,f:1,c:76},
+  milk:{k:52,p:3,f:2.5,c:5}, banana:{k:90,p:1,f:0,c:21}, apple:{k:47,p:0,f:0,c:11},
+  honey:{k:304,p:0,f:0,c:82}, walnuts:{k:654,p:15,f:65,c:14}, berries:{k:40,p:1,f:0,c:9},
+  raisins:{k:299,p:3,f:0,c:79}, peanutButter:{k:590,p:25,f:50,c:20},
+  cabbage:{k:27,p:1,f:0,c:5}, carrot:{k:32,p:1,f:0,c:7}, beet:{k:43,p:1,f:0,c:10},
+  zucchini:{k:24,p:1,f:0,c:5}, eggplant:{k:25,p:1,f:0,c:6}, pumpkin:{k:26,p:1,f:0,c:7},
+  cauliflower:{k:25,p:2,f:0,c:5}, broccoli:{k:34,p:3,f:0,c:7}, greenBeans:{k:31,p:2,f:0,c:7},
+  potato:{k:80,p:2,f:0,c:17}, onion:{k:40,p:1,f:0,c:9}, oil:{k:900,p:0,f:100,c:0},
+  sourCream:{k:160,p:3,f:15,c:3}, soy:{k:50,p:6,f:0,c:5}, mustard:{k:162,p:5,f:11,c:8},
+  yogurt:{k:60,p:4,f:2,c:6}, lemon:{k:29,p:1,f:0,c:9}, garlic:{k:149,p:6,f:0,c:33},
+  tomato:{k:20,p:1,f:0,c:4},
+  chickenBreast:{k:165,p:31,f:4,c:0}, chickenThigh:{k:185,p:17,f:12,c:0}, egg:{k:155,p:13,f:11,c:1},
+  curd:{k:121,p:17,f:5,c:3}, chickenLiver:{k:140,p:20,f:6,c:1}, mackerelCanned:{k:250,p:20,f:18,c:0},
+  turkeyBreast:{k:135,p:24,f:4,c:0},
+  lentil:{k:310,p:24,f:1,c:54}, peaDried:{k:298,p:21,f:1,c:49}, beansDried:{k:300,p:21,f:2,c:47},
+  cucumber:{k:15,p:1,f:0,c:3}, ryeBread:{k:210,p:6,f:1,c:40}, driedFruit:{k:270,p:3,f:1,c:65},
+  cinnamon:{k:0,p:0,f:0,c:0},
+};
+const INGLABEL = {
+  oats:'овсяные хлопья',buckwheat:'гречка',rice:'рис',barley:'перловка',millet:'пшено',bulgur:'булгур',
+  milk:'молоко',banana:'банан',apple:'яблоко',honey:'мёд',walnuts:'грецкие орехи',berries:'ягоды замороженные',
+  raisins:'изюм',peanutButter:'арахисовая паста',cabbage:'капуста',carrot:'морковь',beet:'свекла',
+  zucchini:'кабачок',eggplant:'баклажан',pumpkin:'тыква',cauliflower:'цветная капуста',broccoli:'брокколи',
+  greenBeans:'стручковая фасоль',potato:'картофель',onion:'лук',oil:'масло растительное',sourCream:'сметана',
+  soy:'соевый соус',mustard:'горчица',yogurt:'натуральный йогурт',lemon:'лимонный сок',garlic:'чеснок',
+  tomato:'томатная паста',chickenBreast:'куриная грудка',chickenThigh:'куриное бедро',egg:'яйцо',
+  curd:'творог',chickenLiver:'куриная печень',mackerelCanned:'скумбрия консервированная',turkeyBreast:'грудка индейки',
+  lentil:'чечевица',peaDried:'горох сухой',beansDried:'фасоль сухая',cucumber:'огурец',ryeBread:'хлебец ржаной',
+  driedFruit:'сухофрукты',cinnamon:'корица',
+};
+function calcKBJU(items){
+  let k=0,p=0,f=0,c=0;
+  items.forEach(it=>{
+    const nu = NUTR100[it.ing]; const r = it.g/100;
+    k+=nu.k*r; p+=nu.p*r; f+=nu.f*r; c+=nu.c*r;
+  });
+  return {k:Math.round(k), p:Math.round(p), f:Math.round(f), c:Math.round(c)};
+}
+function ingrText(items){
+  return items.map(it=>`${INGLABEL[it.ing]} ${it.g} г`).join(', ');
+}
 
-  {cat:'Белковое', title:'Куриная грудка отварная со специями', k:165,p:31,f:4,c:0,
-   ingr:'Куриная грудка 150 г, специи, лавровый лист.',
-   steps:'Отварить грудку в подсоленной воде со специями 20 мин, дать остыть в бульоне для сочности.'},
-  {cat:'Белковое', title:'Яичница из 2 яиц с зеленью', k:180,p:13,f:13,c:2,
-   ingr:'Яйца 2 шт., зелень, щепотка соли.',
-   steps:'Разбить яйца на разогретую сковороду, готовить 3–4 мин, посыпать зеленью.'},
-  {cat:'Белковое', title:'Творог с зеленью и чесноком', k:140,p:18,f:5,c:4,
-   ingr:'Творог 5% 150 г, чеснок 1 зубчик, укроп.',
-   steps:'Смешать творог с давленым чесноком и рубленой зеленью, посолить по вкусу.'},
-  {cat:'Белковое', title:'Чечевица тушёная с луком', k:200,p:14,f:3,c:30,
-   ingr:'Чечевица 60 г, лук 1 шт., морковь 1 шт.',
-   steps:'Чечевицу отварить 20 мин. Обжарить лук с морковью, смешать с чечевицей, потушить 5 мин.'},
-  {cat:'Белковое', title:'Печень куриная в сметане', k:210,p:22,f:10,c:6,
-   ingr:'Печень куриная 200 г, лук 1 шт., сметана 2 ст.л.',
-   steps:'Обжарить лук, добавить печень, готовить 7–10 мин, влить сметану и потушить ещё 5 мин.'},
+const RECIPES = [];
 
-  {cat:'Супы', title:'Суп чечевичный', k:150,p:9,f:3,c:22,
-   ingr:'Чечевица 50 г, морковь 1 шт., лук 1 шт., картофель 1 шт.',
-   steps:'Все овощи и чечевицу сварить вместе 25 мин до готовности, посолить и поперчить.'},
-  {cat:'Супы', title:'Щи из свежей капусты', k:90,p:4,f:3,c:12,
-   ingr:'Капуста 200 г, картофель 1 шт., морковь 1 шт., лук 1 шт.',
-   steps:'Овощи нарезать, варить в подсоленной воде 20–25 мин, в конце добавить лавровый лист.'},
-  {cat:'Супы', title:'Суп-пюре из тыквы', k:110,p:3,f:4,c:16,
-   ingr:'Тыква 300 г, лук 1 шт., сливки/молоко 50 мл.',
-   steps:'Тыкву и лук отварить до мягкости, пробить блендером, влить молоко, довести до кипения.'},
-
-  {cat:'Перекусы', title:'Яблоко с арахисовой пастой', k:130,p:3,f:5,c:20,
-   ingr:'Яблоко 1 шт., арахисовая паста 1 ч.л.',
-   steps:'Яблоко нарезать дольками, подавать с пастой.'},
-  {cat:'Перекусы', title:'Бутерброд с творогом и огурцом', k:150,p:10,f:4,c:18,
-   ingr:'Хлеб 1 кусок, творог 50 г, огурец несколько ломтиков.',
-   steps:'Намазать хлеб творогом, выложить ломтики огурца сверху.'},
+/* ---- Каши ---- */
+const GRAINS = [
+  {id:'oats', name:'Овсяная каша', g:45, time:'5–7'},
+  {id:'buckwheat', name:'Гречневая каша', g:55, time:'15'},
+  {id:'rice', name:'Рисовая каша', g:55, time:'15'},
+  {id:'barley', name:'Перловая каша', g:55, time:'35–40 (крупу лучше замочить на ночь)'},
+  {id:'millet', name:'Пшённая каша', g:55, time:'20'},
+  {id:'bulgur', name:'Каша из булгура', g:55, time:'12'},
 ];
+const LIQUIDS = [
+  {id:'water', label:'на воде', extra:[]},
+  {id:'milk', label:'на молоке', extra:[{ing:'milk', g:150}]},
+];
+const TOPPINGS = [
+  {id:'none', label:'', extra:[]},
+  {id:'banana', label:'с бананом', extra:[{ing:'banana', g:80}]},
+  {id:'apple', label:'с яблоком', extra:[{ing:'apple', g:100}]},
+  {id:'honey', label:'с мёдом', extra:[{ing:'honey', g:15}]},
+  {id:'nuts', label:'с грецкими орехами', extra:[{ing:'walnuts', g:15}]},
+  {id:'berries', label:'с замороженными ягодами', extra:[{ing:'berries', g:60}]},
+  {id:'raisins', label:'с изюмом', extra:[{ing:'raisins', g:20}]},
+  {id:'pb', label:'с арахисовой пастой', extra:[{ing:'peanutButter', g:15}]},
+];
+const METHODS_PORRIDGE = [
+  {id:'stove', label:'на плите'},
+  {id:'slow', label:'в мультиварке (режим «Каша»)'},
+];
+GRAINS.forEach(grain=>LIQUIDS.forEach(liquid=>TOPPINGS.forEach(topping=>METHODS_PORRIDGE.forEach(method=>{
+  const items = [{ing:grain.id,g:grain.g}, ...liquid.extra, ...topping.extra];
+  const kbju = calcKBJU(items);
+  const title = `${grain.name} ${liquid.label}${topping.label ? ' '+topping.label : ''}`.trim();
+  const steps = `Промойте крупу (${grain.g} г) и залейте ${liquid.id==='milk' ? 'молоком (150 мл)' : 'водой в 2 раза больше объёма крупы'}. Варите ${method.label} около ${grain.time} мин до готовности.${topping.extra.length ? ' Добавьте '+INGLABEL[topping.extra[0].ing]+' перед подачей.' : ''}`;
+  RECIPES.push({cat:'Каши', title, ...kbju, ingr:ingrText(items), steps});
+}))));
+
+/* ---- Овощи ---- */
+const VEGS = [
+  {id:'cabbage', name:'Капуста', gen:'капусты', gender:'f', g:250},
+  {id:'carrot', name:'Морковь', gen:'моркови', gender:'f', g:200},
+  {id:'beet', name:'Свекла', gen:'свеклы', gender:'f', g:200},
+  {id:'zucchini', name:'Кабачок', gen:'кабачка', gender:'m', g:250},
+  {id:'eggplant', name:'Баклажан', gen:'баклажана', gender:'m', g:250},
+  {id:'pumpkin', name:'Тыква', gen:'тыквы', gender:'f', g:250},
+  {id:'cauliflower', name:'Цветная капуста', gen:'цветной капусты', gender:'f', g:250},
+  {id:'broccoli', name:'Брокколи', gen:'брокколи', gender:'n', g:200},
+  {id:'greenBeans', name:'Стручковая фасоль', gen:'стручковой фасоли', gender:'f', g:200},
+  {id:'potato', name:'Картофель', gen:'картофеля', gender:'m', g:250},
+];
+const METHODS_VEG = [
+  {id:'stew', adj:{m:'Тушёный',f:'Тушёная',n:'Тушёное'}, verb:'Тушите под крышкой на среднем огне', time:'15–20', oilG:5, type:'adj'},
+  {id:'bake', adj:{m:'Запечённый',f:'Запечённая',n:'Запечённое'}, verb:'Запекайте в духовке при 200°C', time:'20–25', oilG:5, type:'adj'},
+  {id:'grill', adj:{m:'Приготовленный на гриле',f:'Приготовленная на гриле',n:'Приготовленное на гриле'}, verb:'Обжарьте на сковороде-гриль по 3–4 мин с каждой стороны', time:'8', oilG:5, type:'adj'},
+  {id:'puree', label:'Суп-пюре из', verb:'Отварите до мягкости и пробейте блендером вместе с частью бульона', time:'20', oilG:0, type:'gen'},
+  {id:'salad', label:'Салат из', verb:'Используйте сырыми или отварите и остудите, затем нарежьте', time:'0', oilG:0, type:'gen'},
+];
+const SAUCES = [
+  {id:'none', short:'просто, с лимонным соком', extra:[{ing:'lemon',g:10}]},
+  {id:'garlic', short:'с чесночно-сметанным соусом', extra:[{ing:'sourCream',g:30},{ing:'garlic',g:5}]},
+  {id:'soy', short:'с соевым соусом', extra:[{ing:'soy',g:15}]},
+  {id:'mustard', short:'с медово-горчичным соусом', extra:[{ing:'mustard',g:10},{ing:'honey',g:10}]},
+  {id:'yogurt', short:'с йогуртовым соусом', extra:[{ing:'yogurt',g:40}]},
+];
+VEGS.forEach(veg=>METHODS_VEG.forEach(method=>SAUCES.forEach(sauce=>{
+  const items = [{ing:veg.id,g:veg.g}, ...(method.oilG?[{ing:'oil',g:method.oilG}]:[]), ...sauce.extra];
+  const kbju = calcKBJU(items);
+  const base = method.type==='adj' ? `${method.adj[veg.gender]} ${veg.name.toLowerCase()}` : `${method.label} ${veg.gen}`;
+  const title = `${base} · ${sauce.short}`;
+  const steps = `${method.verb} ${veg.name.toLowerCase()} (${veg.g} г)${method.time!=='0' ? ' в течение '+method.time+' мин' : ''}${method.oilG ? ', используя '+method.oilG+' г масла' : ''}. Подавайте ${sauce.short}.`;
+  RECIPES.push({cat:'Овощи', title, ...kbju, ingr:ingrText(items), steps});
+})));
+
+/* ---- Белковое ---- */
+const PROTEINS = [
+  {id:'chickenBreast', name:'Куриная грудка', gender:'f', g:150},
+  {id:'chickenThigh', name:'Куриное бедро без кожи', gender:'n', g:150},
+  {id:'egg', name:'Яйца (2 шт.)', gender:'pl', g:110},
+  {id:'curd', name:'Творог 5%', gender:'m', g:150},
+  {id:'chickenLiver', name:'Куриная печень', gender:'f', g:180},
+  {id:'mackerelCanned', name:'Скумбрия консервированная', gender:'f', g:100},
+  {id:'turkeyBreast', name:'Грудка индейки', gender:'f', g:150},
+];
+const METHODS_PROT = [
+  {id:'boil', adj:{m:'Отварной',f:'Отварная',n:'Отварное',pl:'Отварные'}, verb:'Отварите в подсоленной воде со специями', time:'20–25', oilG:0},
+  {id:'bake', adj:{m:'Запечённый',f:'Запечённая',n:'Запечённое',pl:'Запечённые'}, verb:'Запеките в духовке при 190°C', time:'25–30', oilG:0},
+  {id:'stew', adj:{m:'Тушёный',f:'Тушёная',n:'Тушёное',pl:'Тушёные'}, verb:'Потушите на сковороде под крышкой', time:'15–20', oilG:5},
+  {id:'grill', adj:{m:'На гриле',f:'На гриле',n:'На гриле',pl:'На гриле'}, verb:'Обжарьте на сковороде-гриль без масла или с минимумом масла', time:'10–12', oilG:3},
+  {id:'pan', adj:{m:'Обжаренный',f:'Обжаренная',n:'Обжаренное',pl:'Обжаренные'}, verb:'Обжарьте на сковороде на среднем огне', time:'8–10', oilG:5},
+];
+const MARINADES = [
+  {id:'plain', short:'со специями и травами', extra:[]},
+  {id:'tomato', short:'в томатном соусе', extra:[{ing:'tomato',g:60}]},
+  {id:'cream', short:'в сметанном соусе', extra:[{ing:'sourCream',g:40}]},
+  {id:'garlicLemon', short:'с чесноком и лимоном', extra:[{ing:'garlic',g:5},{ing:'lemon',g:10}]},
+  {id:'soyMarinade', short:'в соевом маринаде', extra:[{ing:'soy',g:20}]},
+  {id:'mustardSauce', short:'с горчицей', extra:[{ing:'mustard',g:15}]},
+];
+PROTEINS.forEach(prot=>METHODS_PROT.forEach(method=>MARINADES.forEach(marinade=>{
+  const items = [{ing:prot.id,g:prot.g}, ...(method.oilG?[{ing:'oil',g:method.oilG}]:[]), ...marinade.extra];
+  const kbju = calcKBJU(items);
+  const title = `${method.adj[prot.gender]} ${prot.name.toLowerCase()} · ${marinade.short}`;
+  const steps = `${method.verb} ${prot.name.toLowerCase()} (${prot.g} г), время ${method.time} мин.${marinade.extra.length ? ' Готовьте '+marinade.short+', добавив '+marinade.extra.map(e=>INGLABEL[e.ing]).join(' и ')+'.' : ' Приправьте по вкусу.'}`;
+  RECIPES.push({cat:'Белковое', title, ...kbju, ingr:ingrText(items), steps});
+})));
+
+/* ---- Супы ---- */
+const SOUP_BASES = [
+  {id:'lentil', name:'Чечевичный', mainIng:'lentil', mainG:60},
+  {id:'pea', name:'Гороховый', mainIng:'peaDried', mainG:60},
+  {id:'cabbage', name:'Капустный (щи)', mainIng:'cabbage', mainG:200},
+  {id:'beet', name:'Свекольный (свекольник)', mainIng:'beet', mainG:200},
+  {id:'pumpkin', name:'Тыквенный', mainIng:'pumpkin', mainG:250},
+  {id:'potato', name:'Картофельный', mainIng:'potato', mainG:250},
+  {id:'beans', name:'Фасолевый', mainIng:'beansDried', mainG:60},
+  {id:'veg', name:'Овощной', mainIng:'carrot', mainG:150},
+];
+const PROTEIN_ADD = [
+  {id:'none', label:'без мяса', extra:[]},
+  {id:'chicken', label:'с куриной грудкой', extra:[{ing:'chickenBreast', g:100}]},
+  {id:'egg', label:'с варёным яйцом', extra:[{ing:'egg', g:55}]},
+];
+const STYLE = [
+  {id:'classic', label:'классический', extra:[]},
+  {id:'puree', label:'пюре', extra:[]},
+  {id:'grain', label:'с крупой', extra:[{ing:'rice', g:30}]},
+];
+SOUP_BASES.forEach(soup=>PROTEIN_ADD.forEach(protAdd=>STYLE.forEach(style=>{
+  const base = [{ing:soup.mainIng,g:soup.mainG},{ing:'onion',g:50},{ing:'carrot',g:50},{ing:'oil',g:10}];
+  const items = [...base, ...protAdd.extra, ...style.extra];
+  const kbju = calcKBJU(items);
+  const title = `${soup.name} суп${protAdd.id!=='none' ? ', '+protAdd.label : ''}${style.id!=='classic' ? ' — '+style.label : ''}`;
+  const steps = `Обжарьте лук и морковь (зажарка) 3–4 мин на масле. Добавьте основной ингредиент (${soup.mainG} г)${protAdd.extra.length ? ' и '+INGLABEL[protAdd.extra[0].ing]+' ('+protAdd.extra[0].g+' г)' : ''}, залейте 600 мл воды или бульона и варите 25–30 мин.${style.id==='puree' ? ' Пробейте готовый суп блендером до однородности.' : ''}${style.id==='grain' ? ' За 15 мин до готовности добавьте рис (30 г).' : ''}`;
+  RECIPES.push({cat:'Супы', title, ...kbju, ingr:ingrText(items), steps});
+})));
+
+/* ---- Перекусы ---- */
+const SNACK_BASES = [
+  {id:'apple', name:'Яблоко', ing:'apple', g:150},
+  {id:'carrotSticks', name:'Морковные палочки', ing:'carrot', g:150},
+  {id:'cucumber', name:'Огурец', ing:'cucumber', g:150},
+  {id:'curd', name:'Творог 5%', ing:'curd', g:100},
+  {id:'ryeBread', name:'Ржаной хлебец', ing:'ryeBread', g:30},
+  {id:'yogurt', name:'Натуральный йогурт', ing:'yogurt', g:150},
+  {id:'banana', name:'Банан', ing:'banana', g:120},
+  {id:'egg', name:'Варёное яйцо', ing:'egg', g:55},
+  {id:'lentilHummus', name:'Хумус из чечевицы', ing:'lentil', g:80},
+  {id:'driedFruit', name:'Сухофрукты', ing:'driedFruit', g:30},
+];
+const SNACK_TOPPINGS = [
+  {id:'pb', label:'с арахисовой пастой', extra:[{ing:'peanutButter',g:10}]},
+  {id:'honey', label:'с мёдом', extra:[{ing:'honey',g:10}]},
+  {id:'herbs', label:'с зеленью и солью', extra:[]},
+  {id:'plain', label:'без добавок', extra:[]},
+  {id:'cinnamon', label:'с корицей', extra:[{ing:'cinnamon',g:1}]},
+];
+SNACK_BASES.forEach(base=>SNACK_TOPPINGS.forEach(top=>{
+  const items = [{ing:base.ing,g:base.g}, ...top.extra];
+  const kbju = calcKBJU(items);
+  const title = `${base.name} ${top.label}`.trim();
+  const steps = `Подавайте ${base.name.toLowerCase()} (${base.g} г) ${top.label}.`;
+  RECIPES.push({cat:'Перекусы', title, ...kbju, ingr:ingrText(items), steps});
+}));
+
+/* ---- Комплексные обеды (гарнир + белок + овощ) ---- */
+const SIMPLE_GRAINS = [
+  {id:'oats', name:'овсянка', g:40}, {id:'buckwheat', name:'гречка', g:50},
+  {id:'rice', name:'рис', g:50}, {id:'barley', name:'перловка', g:50},
+  {id:'millet', name:'пшено', g:50}, {id:'bulgur', name:'булгур', g:50},
+];
+const MEAL_PROTEINS = [
+  {id:'chickenBreast', name:'куриная грудка', g:130, verb:'отварите или запеките'},
+  {id:'chickenThigh', name:'куриное бедро', g:130, verb:'потушите на сковороде'},
+  {id:'chickenLiver', name:'куриная печень', g:150, verb:'потушите с луком'},
+  {id:'mackerelCanned', name:'скумбрия консервированная', g:90, verb:'разомните вилкой, дополнительно готовить не нужно'},
+  {id:'turkeyBreast', name:'грудка индейки', g:130, verb:'запеките или обжарьте'},
+  {id:'egg', name:'яйца (2 шт.)', g:110, verb:'отварите вкрутую'},
+];
+const MEAL_VEGS = [
+  {id:'cabbage', name:'капуста'}, {id:'carrot', name:'морковь'},
+  {id:'zucchini', name:'кабачок'}, {id:'broccoli', name:'брокколи'}, {id:'greenBeans', name:'стручковая фасоль'},
+];
+SIMPLE_GRAINS.forEach(grain=>MEAL_PROTEINS.forEach(prot=>MEAL_VEGS.forEach(veg=>{
+  const vegG = 150;
+  const items = [{ing:grain.id,g:grain.g},{ing:prot.id,g:prot.g},{ing:veg.id,g:vegG},{ing:'oil',g:5}];
+  const kbju = calcKBJU(items);
+  const title = `Обед: ${grain.name} + ${prot.name} + ${veg.name}`;
+  const steps = `Гарнир: отварите ${grain.name} (${grain.g} г). Белок: ${prot.verb} ${prot.name} (${prot.g} г). Овощи: потушите или запеките ${veg.name} (${vegG} г) с минимумом масла. Соберите на одной тарелке, посолите и поперчите по вкусу.`;
+  RECIPES.push({cat:'Комплексные обеды', title, ...kbju, ingr:ingrText(items), steps});
+})));
 
 /* ========================= Tabs ========================= */
 function switchTab(name, btn){
@@ -656,34 +832,70 @@ function applyGoal(){
   document.querySelectorAll('.navbar button')[0].click();
 }
 
-/* ========================= Recipes ========================= */
+/* ========================= Recipes: filter, search, pagination ========================= */
 let activeCat = 'Все';
+let searchQuery = '';
+let visibleCount = 0;
+const PAGE_SIZE = 30;
+let currentFiltered = RECIPES;
+
 function renderFilters(){
   document.getElementById('filterRow').innerHTML = CATS.map(c=>`
     <button class="filter-chip ${c===activeCat?'on':''}" onclick="setCat('${c}')">${c}</button>
   `).join('');
 }
-function setCat(c){ activeCat=c; renderFilters(); renderRecipes(); }
+function setCat(c){ activeCat=c; renderFilters(); applyFilters(); }
+function onRecipeSearch(){ searchQuery = document.getElementById('recipeSearch').value.trim().toLowerCase(); applyFilters(); }
 
-function renderRecipes(){
-  const list = activeCat==='Все' ? RECIPES : RECIPES.filter(r=>r.cat===activeCat);
-  document.getElementById('recipeList').innerHTML = list.map((r,i)=>`
-    <div class="recipe-card" id="rc-${i}">
-      <div class="rc-head" onclick="toggleCard(${i})">
-        <div>
-          <div class="cat">${r.cat}</div>
-          <h3>${r.title}</h3>
-        </div>
-        <div class="rc-kbju">${r.k} ккал<br>Б${r.p} Ж${r.f} У${r.c}</div>
-      </div>
-      <div class="rc-body">
-        <div class="ingr"><strong>Ингредиенты:</strong> ${r.ingr}</div>
-        <div><strong>Приготовление:</strong> ${r.steps}</div>
-        <button class="btn ghost small add-btn" onclick="event.stopPropagation(); addRecipeToLog('${r.title.replace(/'/g,"\\'")}',${r.k},${r.p},${r.f},${r.c})">Добавить в дневник</button>
-      </div>
-    </div>
-  `).join('');
+function applyFilters(){
+  currentFiltered = RECIPES.filter(r=>{
+    const catOk = activeCat==='Все' || r.cat===activeCat;
+    const qOk = !searchQuery || r.title.toLowerCase().includes(searchQuery);
+    return catOk && qOk;
+  });
+  visibleCount = 0;
+  document.getElementById('recipeCount').textContent = RECIPES.length;
+  document.getElementById('recipeList').innerHTML = '';
+  loadMoreRecipes();
 }
+
+function loadMoreRecipes(){
+  const next = currentFiltered.slice(visibleCount, visibleCount+PAGE_SIZE);
+  const startIdx = visibleCount;
+  visibleCount += next.length;
+
+  if (startIdx===0 && next.length===0){
+    document.getElementById('recipeList').innerHTML = '<div class="empty">Ничего не найдено — попробуйте другой запрос или категорию.</div>';
+  } else {
+    document.getElementById('recipeList').insertAdjacentHTML('beforeend', next.map((r,j)=>{
+      const i = startIdx+j;
+      return `
+      <div class="recipe-card" id="rc-${i}">
+        <div class="rc-head" onclick="toggleCard(${i})">
+          <div>
+            <div class="cat">${r.cat}</div>
+            <h3>${r.title}</h3>
+          </div>
+          <div class="rc-kbju">${r.k} ккал<br>Б${r.p} Ж${r.f} У${r.c}</div>
+        </div>
+        <div class="rc-body">
+          <div class="ingr"><strong>Ингредиенты:</strong> ${r.ingr}</div>
+          <div><strong>Приготовление:</strong> ${r.steps}</div>
+          <button class="btn ghost small add-btn" onclick="event.stopPropagation(); addRecipeToLog('${r.title.replace(/'/g,"\\'")}',${r.k},${r.p},${r.f},${r.c})">Добавить в дневник</button>
+        </div>
+      </div>`;
+    }).join(''));
+  }
+
+  const btn = document.getElementById('loadMoreBtn');
+  if (visibleCount >= currentFiltered.length){
+    btn.style.display = 'none';
+  } else {
+    btn.style.display = 'block';
+    btn.textContent = `Показать ещё (${currentFiltered.length - visibleCount})`;
+  }
+}
+
 function toggleCard(i){
   document.getElementById('rc-'+i).classList.toggle('open');
 }
@@ -716,7 +928,7 @@ function init(){
     renderDiary();
   });
   renderFilters();
-  renderRecipes();
+  applyFilters();
 }
 init();
 </script>
